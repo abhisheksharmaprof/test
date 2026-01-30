@@ -1,3 +1,64 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "user-avatar",
+      "description": "User avatar",
+      "imageUrl": "https://images.unsplash.com/flagged/photo-1595514191830-3e96a518989b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8cGVyc29uJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzY5NzQ2NTE0fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "person portrait"
+    },
+    {
+      "id": "template-thumbnail-cert",
+      "description": "Thumbnail for a certificate template",
+      "imageUrl": "https://images.unsplash.com/photo-1637763723578-79a4ca9225f7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxjZXJ0aWZpY2F0ZSUyMGRvY3VtZW50fGVufDB8fHx8MTc2OTc4NzEzOHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "certificate document"
+    },
+    {
+      "id": "template-thumbnail-marksheet",
+      "description": "Thumbnail for a marksheet template",
+      "imageUrl": "https://images.unsplash.com/photo-1728044849321-4cbffc50cc1d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxyZXBvcnQlMjBjYXJkfGVufDB8fHx8MTc2OTc4NzEzN3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "report card"
+    },
+    {
+      "id": "template-thumbnail-poster",
+      "description": "Thumbnail for a poster template",
+      "imageUrl": "https://images.unsplash.com/photo-1649025368647-84a9be9ab17d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8cG9zdGVyJTIwZGVzaWdufGVufDB8fHx8MTc2OTc3NzQ5NHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "poster design"
+    },
+    {
+      "id": "template-thumbnail-id",
+      "description": "Thumbnail for an ID card template",
+      "imageUrl": "https://images.unsplash.com/photo-1487637419635-a2a471ff5c7b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxpZCUyMGNhcmR8ZW58MHx8fHwxNzY5NzMyNDg2fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "id card"
+    },
+    {
+      "id": "asset-logo",
+      "description": "A company or school logo",
+      "imageUrl": "https://images.unsplash.com/photo-1687523327554-fa9f50423489?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8Y29tcGFueSUyMGxvZ298ZW58MHx8fHwxNzY5NzA0MjU3fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "company logo"
+    },
+    {
+      "id": "asset-signature",
+      "description": "A person's signature",
+      "imageUrl": "https://images.unsplash.com/photo-1627518788331-b3b7fdaa382f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxzaWduYXR1cmV8ZW58MHx8fHwxNzY5Nzg3MTM3fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "signature"
+    },
+    {
+      "id": "asset-background",
+      "description": "A background image for a document",
+      "imageUrl": "https://picsum.photos/seed/203/800/600",
+      "imageHint": "abstract background"
+    },
+    {
+      "id": "asset-image",
+      "description": "A general purpose image for documents",
+      "imageUrl": "https://images.unsplash.com/photo-1739098810120-a4089484ee96?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxsYW5kc2NhcGUlMjBwaG90b3xlbnwwfHx8fDE3Njk3ODcxMzd8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "landscape photo"
+    },
+    {
+      "id": "login-background",
+      "description": "Abstract background for the login page",
+      "imageUrl": "https://images.unsplash.com/photo-1604079628040-94301bb21b91?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGdyYWRpZW50fGVufDB8fHx8MTc2OTcxODU3OHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "abstract gradient"
+    }
+  ]
 }
