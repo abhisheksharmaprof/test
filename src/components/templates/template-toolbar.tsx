@@ -2,7 +2,7 @@ import {
     AlignCenter,
     AlignLeft,
     AlignRight,
-    ArrowCounterClockwise,
+    Undo,
     Eye,
     Grid,
     Ruler,
@@ -22,8 +22,8 @@ import {
   
   const iconMap: { [key: string]: React.ElementType } = {
     Save,
-    Undo: ArrowCounterClockwise,
-    Redo: Redo,
+    Undo,
+    Redo,
     "Zoom In": ZoomIn,
     "Zoom Out": ZoomOut,
     Ruler,
