@@ -3,13 +3,13 @@ import {
     AlignLeft,
     AlignRight,
     ArrowCounterClockwise,
-    ArrowClockwise,
     Eye,
     Grid,
     Ruler,
     Save,
     ZoomIn,
     ZoomOut,
+    Redo,
   } from "lucide-react";
   import { Button } from "@/components/ui/button";
   import { Separator } from "@/components/ui/separator";
@@ -23,7 +23,7 @@ import {
   const iconMap: { [key: string]: React.ElementType } = {
     Save,
     Undo: ArrowCounterClockwise,
-    Redo: ArrowClockwise,
+    Redo: Redo,
     "Zoom In": ZoomIn,
     "Zoom Out": ZoomOut,
     Ruler,
@@ -87,4 +87,3 @@ import {
       </TooltipProvider>
     );
   }
-  
