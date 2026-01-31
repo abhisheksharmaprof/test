@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
-import { useDrag } from 'react-dnd';
+import React, { useRef, useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { CanvasElement, useTemplate } from './template-context';
 import {
@@ -39,12 +38,14 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   } = useTemplate();
   
   const isSelected = selectedElementId === element.id;
-  const itemRef = useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const isEditing = editingElementId === element.id;
 
   const dragState = useRef({
     type: '',
+    initialMouseX: 0,
+    initialMouseY: 0,
     initialX: 0,
     initialY: 0,
     initialWidth: 0,
@@ -55,25 +56,6 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   });
 
 
-  const [{ isDragging }, drag] = useDrag(
-    () => ({
-      type: 'canvas-item',
-      item: { id: element.id, x: element.x, y: element.y },
-      collect: (monitor) => ({
-        isDragging: monitor.isDragging(),
-      }),
-      end: (item, monitor) => {
-        const delta = monitor.getDifferenceFromInitialOffset();
-        if (delta) {
-            const x = Math.round(item.x + delta.x);
-            const y = Math.round(item.y + delta.y);
-            updateElement(item.id, { x, y });
-        }
-      },
-    }),
-    [element.id, element.x, element.y, updateElement]
-  );
-  
   const handleSelect = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (isEditing) return;
@@ -98,67 +80,131 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     e.preventDefault();
     e.stopPropagation();
 
-    const canvas = itemRef.current?.parentElement;
-    if (!canvas) return;
+    const itemNode = e.currentTarget.parentElement;
+    const canvas = itemNode?.parentElement?.parentElement; // up to the canvas container with transform
+    
+    if (!itemNode || !canvas) return;
+    
     const canvasRect = canvas.getBoundingClientRect();
+    const itemRect = itemNode.getBoundingClientRect();
 
     dragState.current = {
       type,
-      initialX: e.clientX,
-      initialY: e.clientY,
+      initialMouseX: e.clientX,
+      initialMouseY: e.clientY,
+      initialX: element.x,
+      initialY: element.y,
       initialWidth: element.width,
       initialHeight: element.height,
       initialRotation: element.rotation,
-      centerX: canvasRect.left + element.x + element.width / 2,
-      centerY: canvasRect.top + element.y + element.height / 2,
+      centerX: itemRect.left - canvasRect.left + itemRect.width / 2,
+      centerY: itemRect.top - canvasRect.top + itemRect.height / 2,
     };
+    
+    setIsDragging(true);
 
     window.addEventListener('mousemove', onDragging);
     window.addEventListener('mouseup', onDragEnd);
   };
 
   const onDragging = (e: MouseEvent) => {
-    const { type, initialX, initialY, initialWidth, initialHeight, initialRotation, centerX, centerY } = dragState.current;
-    const dx = e.clientX - initialX;
-    const dy = e.clientY - initialY;
+    const { type, initialMouseX, initialMouseY, initialX, initialY, initialWidth, initialHeight, initialRotation, centerX, centerY } = dragState.current;
+    
+    const dx = e.clientX - initialMouseX;
+    const dy = e.clientY - initialMouseY;
 
-    if (type === 'rotate') {
-      const angle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
-      const startAngle = Math.atan2(initialY - centerY, initialX - centerX) * (180 / Math.PI);
+    if (type === 'move') {
+      updateElement(element.id, { x: initialX + dx, y: initialY + dy });
+    } else if (type === 'rotate') {
+      const angle = Math.atan2(e.clientY - (dragState.current.centerY + initialY), e.clientX - (dragState.current.centerX + initialX)) * (180 / Math.PI);
+      const startAngle = Math.atan2(initialMouseY - (dragState.current.centerY + initialY), initialMouseX - (dragState.current.centerX + initialX)) * (180 / Math.PI);
       const newRotation = initialRotation + (angle - startAngle);
       updateElement(element.id, { rotation: newRotation });
     } else { // Resizing
-        const updates: Partial<CanvasElement> = {};
-        
-        // This simplified logic works for unrotated elements.
-        // Rotated elements will not resize along their own axes correctly.
+        const rad = (initialRotation * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+
+        const dx_local = dx * cos + dy * sin;
+        const dy_local = -dx * sin + dy * cos;
+
         let newWidth = initialWidth;
         let newHeight = initialHeight;
+        let newX = initialX;
+        let newY = initialY;
 
-        if (type.includes('right')) newWidth = initialWidth + dx;
-        if (type.includes('left')) newWidth = initialWidth - dx;
-        if (type.includes('bottom')) newHeight = initialHeight + dy;
-        if (type.includes('top')) newHeight = initialHeight - dy;
-
-        updates.width = Math.max(10, newWidth);
-        updates.height = Math.max(10, newHeight);
-
+        if (type.includes('right')) {
+            newWidth += dx_local;
+        }
         if (type.includes('left')) {
-            updates.x = element.x + dx;
+            newWidth -= dx_local;
+        }
+        if (type.includes('bottom')) {
+            newHeight += dy_local;
         }
         if (type.includes('top')) {
-            updates.y = element.y + dy;
+            newHeight -= dy_local;
+        }
+        
+        if (newWidth < 10) newWidth = 10;
+        if (newHeight < 10) newHeight = 10;
+        
+        const dw = newWidth - initialWidth;
+        const dh = newHeight - initialHeight;
+
+        const cx_change = dw/2;
+        const cy_change = dh/2;
+        
+        const rotated_cx = cx_change * cos - cy_change * sin;
+        const rotated_cy = cx_change * sin + cy_change * cos;
+        
+        if (type.includes('left') || type.includes('right')) {
+            newX += rotated_cx;
+            newY += rotated_cy;
+        }
+        
+        if (type.includes('top') || type.includes('bottom')) {
+            newX += rotated_cx;
+            newY += rotated_cy;
         }
 
-        updateElement(element.id, updates);
+        // Adjust position based on which corner is being dragged to keep opposite corner fixed.
+        if (type.includes('left')) {
+            const shiftX = (dx_local * cos);
+            const shiftY = (dx_local * sin);
+            newX += shiftX;
+            newY += shiftY;
+        }
+         if (type.includes('top')) {
+            const shiftX = (-dy_local * -sin);
+            const shiftY = (-dy_local * cos);
+            newX += shiftX;
+            newY += shiftY;
+        }
+
+
+        updateElement(element.id, {
+            x: newX,
+            y: newY,
+            width: newWidth,
+            height: newHeight,
+        });
     }
   };
 
   const onDragEnd = () => {
+    setIsDragging(false);
     window.removeEventListener('mousemove', onDragging);
     window.removeEventListener('mouseup', onDragEnd);
   };
   
+  useEffect(() => {
+    return () => {
+      window.removeEventListener('mousemove', onDragging);
+      window.removeEventListener('mouseup', onDragEnd);
+    };
+  }, []);
+
   if (isEditing) {
     return (
         <textarea
@@ -213,8 +259,6 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
      <DropdownMenu
       open={isMenuOpen}
       onOpenChange={(open) => {
-        // We only want to close the menu from Radix, not open it.
-        // Opening is handled manually on right-click.
         if (open === false) {
           setIsMenuOpen(false);
         }
@@ -222,10 +266,6 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     >
       <DropdownMenuTrigger asChild>
         <div
-            ref={(node) => {
-                drag(node);
-                itemRef.current = node;
-            }}
           style={{
             position: 'absolute',
             left: element.x,
@@ -243,6 +283,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
           onClick={handleSelect}
           onDoubleClick={handleDoubleClick}
           onContextMenu={handleContextMenu}
+          onMouseDown={(e) => onDragStart(e, 'move')}
         >
           <div className='w-full h-full p-1'>
             {renderElement()}
