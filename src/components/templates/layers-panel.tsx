@@ -77,7 +77,7 @@ const LayerItem = ({ layer, index, moveLayer }: LayerItemProps) => {
         },
     });
 
-    const [{ isDragging }, drag] = useDrag({
+    const [{ isDragging }, drag, preview] = useDrag({
         type: 'layer',
         item: () => ({ id: layer.id, index }),
         collect: (monitor) => ({
@@ -85,22 +85,23 @@ const LayerItem = ({ layer, index, moveLayer }: LayerItemProps) => {
         }),
     });
     
+    // Connect Drag and Drop
     drag(drop(ref));
 
     return (
         <div
             ref={ref}
             data-handler-id={handlerId}
-            style={{ opacity: isDragging ? 0 : 1 }}
+            style={{ opacity: isDragging ? 0.5 : 1 }}
             className={cn(
-                "flex items-center gap-2 p-2 rounded-md hover:bg-muted cursor-move",
+                "flex items-center gap-2 p-2 rounded-md hover:bg-muted cursor-grab",
                 isSelected && "bg-muted",
             )}
             onClick={() => setSelectedElementId(layer.id)}
         >
             <GripVertical className="h-4 w-4 text-muted-foreground" />
             <Icon className="h-4 w-4 text-muted-foreground" />
-            <span className="flex-1 text-sm truncate">{layer.text ? layer.text : layer.type}</span>
+            <span className="flex-1 text-sm truncate">{layer.text || layer.type}</span>
             <Button variant="ghost" size="icon" className="h-7 w-7">
                 <Lock className={cn("h-4 w-4")} />
             </Button>
@@ -115,19 +116,13 @@ export function LayersPanel() {
     const { elements, setElements } = useTemplate();
     
     const moveLayer = useCallback((dragIndex: number, hoverIndex: number) => {
-        // These are indices of the visually reversed array
+        // dragIndex and hoverIndex are for the visually reversed array
         setElements((prevElements) => {
-            const newElements = [...prevElements];
-            const originalDragIndex = newElements.length - 1 - dragIndex;
-            const originalHoverIndex = newElements.length - 1 - hoverIndex;
-
-            if (originalDragIndex < 0 || originalDragIndex >= newElements.length || originalHoverIndex < 0 || originalHoverIndex >= newElements.length) {
-                return prevElements;
-            }
-
-            const [draggedItem] = newElements.splice(originalDragIndex, 1);
-            newElements.splice(originalHoverIndex, 0, draggedItem);
-            return newElements;
+            const reversed = [...prevElements].reverse();
+            const [draggedItem] = reversed.splice(dragIndex, 1);
+            reversed.splice(hoverIndex, 0, draggedItem);
+            // un-reverse it before setting the state
+            return reversed.reverse();
         });
     }, [setElements]);
 

@@ -56,6 +56,60 @@ interface TemplateContextType {
 
 const TemplateContext = createContext<TemplateContextType | null>(null);
 
+const getDefaultProperties = (type: ElementType) => {
+    const baseProperties = {
+      rotation: 0,
+      opacity: 1,
+      color: '#000000',
+    };
+
+    switch (type) {
+        case 'Text':
+        case 'Placeholder':
+            return {
+                ...baseProperties,
+                width: 150,
+                height: 50,
+                text: type === 'Placeholder' ? '{{placeholder}}' : 'Text Element',
+                fontSize: 16,
+                fontFamily: 'Inter',
+                fontWeight: 'normal',
+                fontStyle: 'normal' as const,
+                textDecoration: 'none' as const,
+                textAlign: 'left' as const,
+            };
+        case 'Image':
+            return {
+                ...baseProperties,
+                width: 200,
+                height: 150,
+            };
+        case 'Rectangle':
+             return {
+                ...baseProperties,
+                width: 100,
+                height: 100,
+                color: '#2962FF',
+                opacity: 0.5,
+            };
+        case 'Circle':
+             return {
+                ...baseProperties,
+                width: 100,
+                height: 100,
+                 color: '#2962FF',
+                opacity: 0.5,
+            };
+        default:
+             return {
+                ...baseProperties,
+                width: 150,
+                height: 50,
+            };
+    }
+}
+
+
 export const TemplateProvider = ({ children }: { children: React.ReactNode }) => {
   const [history, setHistory] = useState<CanvasElement[][]>([[]]);
   const [historyIndex, setHistoryIndex] = useState(0);
@@ -99,31 +153,8 @@ export const TemplateProvider = ({ children }: { children: React.ReactNode }) =>
       type,
       x: position.x,
       y: position.y,
-      width: 150,
-      height: 50,
-      rotation: 0,
-      text: 'Text Element',
-      fontSize: 16,
-      fontFamily: 'Inter',
-      fontWeight: 'normal',
-      fontStyle: 'normal',
-      textDecoration: 'none',
-      textAlign: 'left',
-      color: '#000000',
-      opacity: 1,
+      ...getDefaultProperties(type),
     };
-
-    if (type === 'Image') {
-        newElement.width = 200;
-        newElement.height = 150;
-        newElement.text = undefined;
-    }
-    if (type === 'Rectangle' || type === 'Circle') {
-        newElement.width = 100;
-        newElement.height = 100;
-        newElement.text = undefined;
-    }
-
 
     setState(prev => [...prev, newElement], true);
     setSelectedElementId(newElement.id);

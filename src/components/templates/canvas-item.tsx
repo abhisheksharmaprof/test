@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
@@ -13,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Copy, Trash2, SendToBack, BringToFront, RotateCw } from 'lucide-react';
 
-const Resizer = ({ onMouseDown, className }: { onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void, className: string }) => (
+const Resizer = ({ onMouseDown, className, "data-testid": dataTestId }: { onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void, className: string, "data-testid"?: string }) => (
   <div
     onMouseDown={onMouseDown}
     className={cn(
@@ -22,6 +21,7 @@ const Resizer = ({ onMouseDown, className }: { onMouseDown: (e: React.MouseEvent
       className
     )}
     style={{ transform: 'translate(-50%, -50%)' }}
+    data-testid={dataTestId}
   />
 );
 
@@ -39,32 +39,15 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   } = useTemplate();
   
   const isSelected = selectedElementId === element.id;
-  const [isDragging, setIsDragging] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const isEditing = editingElementId === element.id;
-
-  const dragState = useRef({
-    type: '',
-    initialMouseX: 0,
-    initialMouseY: 0,
-    initialX: 0,
-    initialY: 0,
-    initialWidth: 0,
-    initialHeight: 0,
-    initialRotation: 0,
-    centerX: 0,
-    centerY: 0,
-    canvasLeft: 0,
-    canvasTop: 0,
-  });
-
-
+  const itemRef = useRef<HTMLDivElement>(null);
+  
   const handleSelect = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isEditing || e.button !== 0) return;
+    if (e.button !== 0) return; // Only handle left-clicks
     setSelectedElementId(element.id);
   };
-
+  
   const handleDoubleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (element.type === 'Text' || element.type === 'Placeholder') {
@@ -72,130 +55,71 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     }
   };
 
-  const handleContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setSelectedElementId(element.id);
-    setIsMenuOpen(true);
-  };
-
-  const onDragStart = (e: React.MouseEvent<HTMLDivElement>, type: string) => {
-    if (e.button !== 0) return;
+  const onInteractionStart = (e: React.MouseEvent, interactionType: string) => {
+    if (e.button !== 0 || isEditing) return; // Only handle left-clicks and not in edit mode
     e.preventDefault();
     e.stopPropagation();
 
-    const itemNode = type === 'move' ? e.currentTarget : e.currentTarget.parentElement;
-    if (!itemNode) return;
-    
-    const canvas = itemNode.closest('[data-canvas="true"]') as HTMLDivElement;
-    if (!canvas) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const el = element;
 
-    const canvasRect = canvas.getBoundingClientRect();
+    const onInteractionMove = (moveEvent: MouseEvent) => {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
 
-    dragState.current = {
-      type,
-      initialMouseX: e.clientX,
-      initialMouseY: e.clientY,
-      initialX: element.x,
-      initialY: element.y,
-      initialWidth: element.width,
-      initialHeight: element.height,
-      initialRotation: element.rotation,
-      centerX: element.x + element.width / 2,
-      centerY: element.y + element.height / 2,
-      canvasLeft: canvasRect.left,
-      canvasTop: canvasRect.top,
-    };
-    
-    setIsDragging(true);
-
-    window.addEventListener('mousemove', onDragging);
-    window.addEventListener('mouseup', onDragEnd);
-  };
-
-  const onDragging = (e: MouseEvent) => {
-    const { type, initialMouseX, initialMouseY, initialX, initialY, initialWidth, initialHeight, initialRotation, centerX, centerY, canvasLeft, canvasTop } = dragState.current;
-    
-    const dx = e.clientX - initialMouseX;
-    const dy = e.clientY - initialMouseY;
-
-    if (type === 'move') {
-      updateElement(element.id, { x: initialX + dx, y: initialY + dy });
-    } else if (type === 'rotate') {
-        const rotationCenterX = canvasLeft + centerX;
-        const rotationCenterY = canvasTop + centerY;
-
-        const angle = Math.atan2(e.clientY - rotationCenterY, e.clientX - rotationCenterX) * (180 / Math.PI);
-        const startAngle = Math.atan2(initialMouseY - rotationCenterY, initialMouseX - rotationCenterX) * (180 / Math.PI);
-        
-        const newRotation = initialRotation + (angle - startAngle);
-        updateElement(element.id, { rotation: newRotation });
-
-    } else { // Resizing
-        const rad = (initialRotation * Math.PI) / 180;
+      if (interactionType === 'move') {
+        updateElement(el.id, { x: el.x + dx, y: el.y + dy });
+      } else if (interactionType === 'rotate') {
+          const centerX = el.x + el.width / 2;
+          const centerY = el.y + el.height / 2;
+          const startAngle = Math.atan2(startY - centerY, startX - centerX) * (180 / Math.PI);
+          const currentAngle = Math.atan2(moveEvent.clientY - centerY, moveEvent.clientX - centerX) * (180 / Math.PI);
+          const newRotation = el.rotation + (currentAngle - startAngle);
+          updateElement(el.id, { rotation: newRotation });
+      } else { // Resizing
+        const rad = (el.rotation * Math.PI) / 180;
         const cos = Math.cos(rad);
         const sin = Math.sin(rad);
 
-        // Decompose mouse delta into the element's rotated coordinate system
-        const dx_local = dx * cos + dy * sin;
-        const dy_local = -dx * sin + dy * cos;
-        
-        let widthChange = 0;
-        let heightChange = 0;
+        // Rotate mouse delta into element's local coordinate system
+        const dxRot = dx * cos + dy * sin;
+        const dyRot = -dx * sin + dy * cos;
 
-        if (type.includes('right')) widthChange = dx_local;
-        else if (type.includes('left')) widthChange = -dx_local;
+        let newX = el.x;
+        let newY = el.y;
+        let newWidth = el.width;
+        let newHeight = el.height;
         
-        if (type.includes('bottom')) heightChange = dy_local;
-        else if (type.includes('top')) heightChange = -dy_local;
-
-        let newWidth = initialWidth + widthChange;
-        let newHeight = initialHeight + heightChange;
+        if (interactionType.includes('right')) newWidth = el.width + dxRot;
+        if (interactionType.includes('left')) {
+            newWidth = el.width - dxRot;
+            newX += dxRot * cos;
+            newY += dxRot * sin;
+        }
+        if (interactionType.includes('bottom')) newHeight = el.height + dyRot;
+        if (interactionType.includes('top')) {
+            newHeight = el.height - dyRot;
+            newX -= dyRot * sin;
+            newY += dyRot * cos;
+        }
 
         if (newWidth < 10) newWidth = 10;
         if (newHeight < 10) newHeight = 10;
         
-        widthChange = newWidth - initialWidth;
-        heightChange = newHeight - initialHeight;
+        updateElement(el.id, { x: newX, y: newY, width: newWidth, height: newHeight });
+      }
+    };
 
-        // Calculate how much the center point has shifted due to resizing
-        const centerShiftX = (widthChange / 2) * cos - (heightChange / 2) * sin;
-        const centerShiftY = (widthChange / 2) * sin + (heightChange / 2) * cos;
-        
-        // Calculate how much the origin needs to shift to keep the anchor point fixed
-        let anchorShiftX = 0;
-        let anchorShiftY = 0;
-        if (type.includes('left')) {
-            anchorShiftX = widthChange * cos;
-            anchorShiftY = widthChange * sin;
-        }
-         if (type.includes('top')) {
-            anchorShiftX -= heightChange * sin;
-            anchorShiftY += heightChange * cos;
-        }
-        
-        updateElement(element.id, {
-            width: newWidth,
-            height: newHeight,
-            x: initialX + centerShiftX - anchorShiftX,
-            y: initialY + centerShiftY - anchorShiftY
-        });
-    }
-  };
+    const onInteractionEnd = () => {
+      window.removeEventListener('mousemove', onInteractionMove);
+      window.removeEventListener('mouseup', onInteractionEnd);
+    };
 
-  const onDragEnd = () => {
-    setIsDragging(false);
-    window.removeEventListener('mousemove', onDragging);
-    window.removeEventListener('mouseup', onDragEnd);
+    window.addEventListener('mousemove', onInteractionMove);
+    window.addEventListener('mouseup', onInteractionEnd);
   };
   
-  useEffect(() => {
-    return () => {
-      window.removeEventListener('mousemove', onDragging);
-      window.removeEventListener('mouseup', onDragEnd);
-    };
-  }, []);
-
   if (isEditing) {
     return (
         <textarea
@@ -205,7 +129,10 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
             autoFocus
             onKeyDown={(e) => {
               e.stopPropagation();
-              if (e.key === 'Escape') setEditingElementId(null);
+              if (e.key === 'Escape') {
+                setEditingElementId(null);
+                e.preventDefault();
+              }
             }}
             style={{
                 position: 'absolute', left: element.x, top: element.y, width: element.width, height: element.height,
@@ -243,23 +170,19 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       case 'Image':
         return <div className="w-full h-full bg-muted flex items-center justify-center text-muted-foreground">Image</div>
       case 'Rectangle':
-        return <div className="w-full h-full bg-primary/20 border-2 border-primary" style={{opacity: element.opacity, backgroundColor: element.color}}></div>
+        return <div className="w-full h-full" style={{opacity: element.opacity, backgroundColor: element.color}}></div>
+      case 'Circle':
+        return <div className="w-full h-full rounded-full" style={{opacity: element.opacity, backgroundColor: element.color}}></div>
       default:
         return <div className="w-full h-full bg-muted flex items-center justify-center text-muted-foreground">{element.type}</div>;
     }
   };
 
   return (
-     <DropdownMenu
-      open={isMenuOpen}
-      onOpenChange={(open) => {
-        if (open === false) {
-          setIsMenuOpen(false);
-        }
-      }}
-    >
+     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <div
+          ref={itemRef}
           style={{
             position: 'absolute',
             left: element.x,
@@ -268,7 +191,6 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
             height: element.height,
             transform: `rotate(${element.rotation}deg)`,
             transformOrigin: 'center center',
-            opacity: isDragging ? 0.5 : 1,
             cursor: 'move',
           }}
           className={cn(
@@ -277,24 +199,23 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
           )}
           onClick={handleSelect}
           onDoubleClick={handleDoubleClick}
-          onContextMenu={handleContextMenu}
-          onMouseDown={(e) => onDragStart(e, 'move')}
+          onMouseDown={(e) => onInteractionStart(e, 'move')}
         >
           <div className='w-full h-full p-1'>
             {renderElement()}
           </div>
           {isSelected && (
               <>
-                <Resizer onMouseDown={(e) => onDragStart(e, 'top-left')} className="top-0 left-0 cursor-nwse-resize" />
-                <Resizer onMouseDown={(e) => onDragStart(e, 'top-center')} className="top-0 left-1/2 cursor-ns-resize" />
-                <Resizer onMouseDown={(e) => onDragStart(e, 'top-right')} className="top-0 left-full cursor-nesw-resize" />
-                <Resizer onMouseDown={(e) => onDragStart(e, 'middle-left')} className="top-1/2 left-0 cursor-ew-resize" />
-                <Resizer onMouseDown={(e) => onDragStart(e, 'middle-right')} className="top-1/2 left-full cursor-ew-resize" />
-                <Resizer onMouseDown={(e) => onDragStart(e, 'bottom-left')} className="top-full left-0 cursor-nesw-resize" />
-                <Resizer onMouseDown={(e) => onDragStart(e, 'bottom-center')} className="top-full left-1/2 cursor-ns-resize" />
-                <Resizer onMouseDown={(e) => onDragStart(e, 'bottom-right')} className="top-full left-full cursor-nwse-resize" />
+                <Resizer onMouseDown={(e) => onInteractionStart(e, 'top-left')} className="top-0 left-0 cursor-nwse-resize" data-testid="resizer-tl" />
+                <Resizer onMouseDown={(e) => onInteractionStart(e, 'top-center')} className="top-0 left-1/2 cursor-ns-resize" data-testid="resizer-tc" />
+                <Resizer onMouseDown={(e) => onInteractionStart(e, 'top-right')} className="top-0 left-full cursor-nesw-resize" data-testid="resizer-tr" />
+                <Resizer onMouseDown={(e) => onInteractionStart(e, 'middle-left')} className="top-1/2 left-0 cursor-ew-resize" data-testid="resizer-ml" />
+                <Resizer onMouseDown={(e) => onInteractionStart(e, 'middle-right')} className="top-1/2 left-full cursor-ew-resize" data-testid="resizer-mr" />
+                <Resizer onMouseDown={(e) => onInteractionStart(e, 'bottom-left')} className="top-full left-0 cursor-nesw-resize" data-testid="resizer-bl" />
+                <Resizer onMouseDown={(e) => onInteractionStart(e, 'bottom-center')} className="top-full left-1/2 cursor-ns-resize" data-testid="resizer-bc" />
+                <Resizer onMouseDown={(e) => onInteractionStart(e, 'bottom-right')} className="top-full left-full cursor-nwse-resize" data-testid="resizer-br" />
                 <div 
-                    onMouseDown={(e) => onDragStart(e, 'rotate')}
+                    onMouseDown={(e) => onInteractionStart(e, 'rotate')}
                     className='absolute -top-8 left-1/2 -translate-x-1/2 cursor-pointer p-1 text-primary hover:bg-muted rounded-full'>
                     <RotateCw className="w-4 h-4" />
                 </div>
@@ -317,7 +238,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
           <span>Send to Back</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="text-destructive" onClick={() => deleteElement(element.id)}>
+        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={() => deleteElement(element.id)}>
           <Trash2 className="mr-2 h-4 w-4" />
           <span>Delete</span>
         </DropdownMenuItem>
