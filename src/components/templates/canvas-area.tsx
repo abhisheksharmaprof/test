@@ -79,6 +79,7 @@ export function CanvasArea() {
            <Ruler orientation="vertical" />
            <div 
              ref={canvasRef}
+             data-canvas="true"
              className="w-[800px] h-[1120px] bg-card shadow-lg relative"
              style={{
                 backgroundImage: 'linear-gradient(rgba(128,128,128,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(128,128,128,0.1) 1px, transparent 1px)',

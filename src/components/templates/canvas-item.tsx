@@ -53,12 +53,14 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     initialRotation: 0,
     centerX: 0,
     centerY: 0,
+    canvasLeft: 0,
+    canvasTop: 0,
   });
 
 
   const handleSelect = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isEditing) return;
+    if (isEditing || e.button !== 0) return;
     setSelectedElementId(element.id);
   };
 
@@ -77,14 +79,16 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   };
 
   const onDragStart = (e: React.MouseEvent<HTMLDivElement>, type: string) => {
+    if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
 
     const itemNode = e.currentTarget.parentElement;
-    const canvas = itemNode?.parentElement?.parentElement; // up to the canvas container with transform
+    if (!itemNode) return;
     
-    if (!itemNode || !canvas) return;
-    
+    const canvas = itemNode.closest('[data-canvas="true"]') as HTMLDivElement;
+    if (!canvas) return;
+
     const canvasRect = canvas.getBoundingClientRect();
     const itemRect = itemNode.getBoundingClientRect();
 
@@ -97,8 +101,10 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       initialWidth: element.width,
       initialHeight: element.height,
       initialRotation: element.rotation,
-      centerX: itemRect.left - canvasRect.left + itemRect.width / 2,
-      centerY: itemRect.top - canvasRect.top + itemRect.height / 2,
+      centerX: element.x + element.width / 2,
+      centerY: element.y + element.height / 2,
+      canvasLeft: canvasRect.left,
+      canvasTop: canvasRect.top,
     };
     
     setIsDragging(true);
@@ -108,7 +114,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   };
 
   const onDragging = (e: MouseEvent) => {
-    const { type, initialMouseX, initialMouseY, initialX, initialY, initialWidth, initialHeight, initialRotation, centerX, centerY } = dragState.current;
+    const { type, initialMouseX, initialMouseY, initialX, initialY, initialWidth, initialHeight, initialRotation, centerX, centerY, canvasLeft, canvasTop } = dragState.current;
     
     const dx = e.clientX - initialMouseX;
     const dy = e.clientY - initialMouseY;
@@ -116,78 +122,63 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     if (type === 'move') {
       updateElement(element.id, { x: initialX + dx, y: initialY + dy });
     } else if (type === 'rotate') {
-      const angle = Math.atan2(e.clientY - (dragState.current.centerY + initialY), e.clientX - (dragState.current.centerX + initialX)) * (180 / Math.PI);
-      const startAngle = Math.atan2(initialMouseY - (dragState.current.centerY + initialY), initialMouseX - (dragState.current.centerX + initialX)) * (180 / Math.PI);
-      const newRotation = initialRotation + (angle - startAngle);
-      updateElement(element.id, { rotation: newRotation });
+        const rotationCenterX = canvasLeft + centerX;
+        const rotationCenterY = canvasTop + centerY;
+
+        const angle = Math.atan2(e.clientY - rotationCenterY, e.clientX - rotationCenterX) * (180 / Math.PI);
+        const startAngle = Math.atan2(initialMouseY - rotationCenterY, initialMouseX - rotationCenterX) * (180 / Math.PI);
+        
+        const newRotation = initialRotation + (angle - startAngle);
+        updateElement(element.id, { rotation: newRotation });
+
     } else { // Resizing
         const rad = (initialRotation * Math.PI) / 180;
         const cos = Math.cos(rad);
         const sin = Math.sin(rad);
 
+        // Decompose mouse delta into the element's rotated coordinate system
         const dx_local = dx * cos + dy * sin;
         const dy_local = -dx * sin + dy * cos;
-
-        let newWidth = initialWidth;
-        let newHeight = initialHeight;
-        let newX = initialX;
-        let newY = initialY;
-
-        if (type.includes('right')) {
-            newWidth += dx_local;
-        }
-        if (type.includes('left')) {
-            newWidth -= dx_local;
-        }
-        if (type.includes('bottom')) {
-            newHeight += dy_local;
-        }
-        if (type.includes('top')) {
-            newHeight -= dy_local;
-        }
         
+        let widthChange = 0;
+        let heightChange = 0;
+
+        if (type.includes('right')) widthChange = dx_local;
+        else if (type.includes('left')) widthChange = -dx_local;
+        
+        if (type.includes('bottom')) heightChange = dy_local;
+        else if (type.includes('top')) heightChange = -dy_local;
+
+        let newWidth = initialWidth + widthChange;
+        let newHeight = initialHeight + heightChange;
+
         if (newWidth < 10) newWidth = 10;
         if (newHeight < 10) newHeight = 10;
         
-        const dw = newWidth - initialWidth;
-        const dh = newHeight - initialHeight;
+        widthChange = newWidth - initialWidth;
+        heightChange = newHeight - initialHeight;
 
-        const cx_change = dw/2;
-        const cy_change = dh/2;
+        // Calculate how much the center point has shifted due to resizing
+        const centerShiftX = (widthChange / 2) * cos - (heightChange / 2) * sin;
+        const centerShiftY = (widthChange / 2) * sin + (heightChange / 2) * cos;
         
-        const rotated_cx = cx_change * cos - cy_change * sin;
-        const rotated_cy = cx_change * sin + cy_change * cos;
-        
-        if (type.includes('left') || type.includes('right')) {
-            newX += rotated_cx;
-            newY += rotated_cy;
-        }
-        
-        if (type.includes('top') || type.includes('bottom')) {
-            newX += rotated_cx;
-            newY += rotated_cy;
-        }
-
-        // Adjust position based on which corner is being dragged to keep opposite corner fixed.
+        // Calculate how much the origin needs to shift to keep the anchor point fixed
+        let anchorShiftX = 0;
+        let anchorShiftY = 0;
         if (type.includes('left')) {
-            const shiftX = (dx_local * cos);
-            const shiftY = (dx_local * sin);
-            newX += shiftX;
-            newY += shiftY;
+            anchorShiftX = widthChange * cos;
+            anchorShiftY = widthChange * sin;
         }
          if (type.includes('top')) {
-            const shiftX = (-dy_local * -sin);
-            const shiftY = (-dy_local * cos);
-            newX += shiftX;
-            newY += shiftY;
+            anchorShiftX -= heightChange * sin;
+            anchorShiftY += heightChange * cos;
         }
-
-
+        
         updateElement(element.id, {
-            x: newX,
-            y: newY,
             width: newWidth,
             height: newHeight,
+            x: initialX + centerShiftX - anchorShiftX,
+            y: initialY + centerShiftY - anchorShiftY
         });
     }
   };
@@ -212,7 +203,10 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
             onChange={(e) => updateElement(element.id, { text: e.target.value })}
             onBlur={() => setEditingElementId(null)}
             autoFocus
-            onKeyDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Escape') setEditingElementId(null);
+            }}
             style={{
                 position: 'absolute', left: element.x, top: element.y, width: element.width, height: element.height,
                 transform: `rotate(${element.rotation}deg)`,
@@ -273,6 +267,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
             width: element.width,
             height: element.height,
             transform: `rotate(${element.rotation}deg)`,
+            transformOrigin: 'center center',
             opacity: isDragging ? 0.5 : 1,
             cursor: 'move',
           }}
@@ -309,21 +304,21 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuItem onClick={() => duplicateElement(element.id)}>
-          <Copy className="mr-2" />
+          <Copy className="mr-2 h-4 w-4" />
           <span>Duplicate</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => bringToFront(element.id)}>
-          <BringToFront className="mr-2" />
+          <BringToFront className="mr-2 h-4 w-4" />
           <span>Bring to Front</span>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => sendToBack(element.id)}>
-          <SendToBack className="mr-2" />
+          <SendToBack className="mr-2 h-4 w-4" />
           <span>Send to Back</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem className="text-destructive" onClick={() => deleteElement(element.id)}>
-          <Trash2 className="mr-2" />
+          <Trash2 className="mr-2 h-4 w-4" />
           <span>Delete</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
