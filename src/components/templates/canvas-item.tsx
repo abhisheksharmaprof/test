@@ -146,7 +146,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   if (isEditing) {
     return (
         <textarea
-            value={element.text}
+            value={element.text || ''}
             onChange={(e) => updateElement(element.id, { text: e.target.value })}
             onBlur={() => setEditingElementId(null)}
             autoFocus
@@ -194,7 +194,16 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   };
 
   return (
-     <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+     <DropdownMenu
+      open={isMenuOpen}
+      onOpenChange={(open) => {
+        // We only want to close the menu from Radix, not open it.
+        // Opening is handled manually on right-click.
+        if (open === false) {
+          setIsMenuOpen(false);
+        }
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <div
             ref={(node) => {
