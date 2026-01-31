@@ -148,7 +148,7 @@ import {
             </PropertyGroup>
             {(selectedElement.type === 'Text' || selectedElement.type === 'Placeholder') && (
             <PropertyGroup title="Text">
-              <Input name="text" value={localState?.text || ''} onChange={handleLocalChange} onBlur={handleCommit} placeholder="Text content"/>
+              <Input name="text" value={localState?.text ?? ''} onChange={handleLocalChange} onBlur={handleCommit} placeholder="Text content"/>
               <Select value={selectedElement.fontFamily} onValueChange={(val) => handleSelectChange('fontFamily', val)}>
                 <SelectTrigger><SelectValue placeholder="Font Family" /></SelectTrigger>
                 <SelectContent>
@@ -169,7 +169,7 @@ import {
                     <SelectItem value="bold">Bold</SelectItem>
                   </SelectContent>
                 </Select>
-                <Input name="fontSize" type="number" value={localState?.fontSize} onChange={handleLocalChange} onBlur={handleCommit} placeholder="Size" />
+                <Input name="fontSize" type="number" value={localState?.fontSize ?? ''} onChange={handleLocalChange} onBlur={handleCommit} placeholder="Size" />
               </div>
               <div className="flex items-center justify-between gap-1 rounded-md bg-muted p-1">
                   <Button variant={selectedElement.textAlign === 'left' ? 'secondary' : 'ghost'} size="icon" onClick={() => handleUpdate({ textAlign: 'left' })}><AlignLeft className="h-4 w-4" /></Button>
@@ -186,7 +186,7 @@ import {
             </PropertyGroup>
             )}
             <PropertyGroup title="Appearance">
-              <ColorInput label="Color" value={selectedElement.color || '#000000'} onChange={(e) => handleUpdate({ color: e.target.value })} />
+              <ColorInput label="Color" value={selectedElement.color ?? '#000000'} onChange={(e) => handleUpdate({ color: e.target.value })} />
               <div className="grid gap-2">
                 <Label>Opacity</Label>
                 <Slider value={[ (selectedElement.opacity ?? 1) * 100 ]} onValueChange={(val) => handleSliderChange('opacity', val)} max={100} step={1} />
