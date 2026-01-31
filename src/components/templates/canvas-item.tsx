@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
@@ -83,14 +84,13 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     e.preventDefault();
     e.stopPropagation();
 
-    const itemNode = e.currentTarget.parentElement;
+    const itemNode = type === 'move' ? e.currentTarget : e.currentTarget.parentElement;
     if (!itemNode) return;
     
     const canvas = itemNode.closest('[data-canvas="true"]') as HTMLDivElement;
     if (!canvas) return;
 
     const canvasRect = canvas.getBoundingClientRect();
-    const itemRect = itemNode.getBoundingClientRect();
 
     dragState.current = {
       type,
