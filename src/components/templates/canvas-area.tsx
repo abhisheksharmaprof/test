@@ -29,22 +29,33 @@ const Ruler = ({ orientation }: { orientation: 'horizontal' | 'vertical' }) => {
 };
 
 export function CanvasArea() {
-    const { elements, addElement, setSelectedElementId, deleteElement, selectedElementId, editingElementId } = useTemplate();
+    const { elements, addElement, updateElement, setSelectedElementId, deleteElement, selectedElementId, editingElementId } = useTemplate();
     const canvasRef = useRef<HTMLDivElement>(null);
 
     const [, drop] = useDrop(() => ({
-        accept: 'element',
-        drop: (item: { type: ElementType }, monitor) => {
+        accept: ['element', 'canvas-item'],
+        drop: (item: { type: ElementType | 'canvas-item', id?: string, x?: number, y?: number }, monitor) => {
+            const itemType = monitor.getItemType();
             if (!canvasRef.current) return;
-            const canvasRect = canvasRef.current.getBoundingClientRect();
-            const clientOffset = monitor.getClientOffset();
-            if (clientOffset) {
-                const x = clientOffset.x - canvasRect.left;
-                const y = clientOffset.y - canvasRect.top;
-                addElement(item.type, { x, y });
+
+            if (itemType === 'element') {
+                const clientOffset = monitor.getClientOffset();
+                if (clientOffset) {
+                    const canvasRect = canvasRef.current.getBoundingClientRect();
+                    const x = clientOffset.x - canvasRect.left;
+                    const y = clientOffset.y - canvasRect.top;
+                    addElement(item.type as ElementType, { x, y });
+                }
+            } else if (itemType === 'canvas-item') {
+                const delta = monitor.getDifferenceFromInitialOffset();
+                if (!delta || !item.id || typeof item.x !== 'number' || typeof item.y !== 'number') return;
+                
+                const x = Math.round(item.x + delta.x);
+                const y = Math.round(item.y + delta.y);
+                updateElement(item.id, { x, y });
             }
         },
-    }), [addElement]);
+    }), [addElement, updateElement]);
     
     const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
         if (e.target === e.currentTarget) {
@@ -54,12 +65,10 @@ export function CanvasArea() {
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            // If an element is being edited, don't trigger the global delete.
             if (editingElementId) {
                 return;
             }
             if (selectedElementId && (e.key === 'Delete' || e.key === 'Backspace')) {
-                // prevent browser back navigation
                 e.preventDefault();
                 deleteElement(selectedElementId);
             }
@@ -70,11 +79,13 @@ export function CanvasArea() {
         };
     }, [selectedElementId, deleteElement, editingElementId]);
 
+    // Connect the drop target to the canvas ref
+    drop(canvasRef);
 
   return (
     <main className="bg-muted/40 col-span-1 row-span-1 min-h-0 relative overflow-hidden">
       <ScrollArea className="w-full h-full">
-        <div ref={drop} className="relative w-max h-max p-12">
+        <div className="relative w-max h-max p-12">
            <Ruler orientation="horizontal" />
            <Ruler orientation="vertical" />
            <div 

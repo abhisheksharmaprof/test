@@ -3,6 +3,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { CanvasElement, useTemplate } from './template-context';
+import { useDrag } from 'react-dnd';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -55,6 +56,15 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     }
   };
 
+  const [{ isDragging }, drag] = useDrag(() => ({
+    type: 'canvas-item',
+    item: { id: element.id, x: element.x, y: element.y },
+    collect: (monitor) => ({
+      isDragging: monitor.isDragging(),
+    }),
+  }), [element.id, element.x, element.y]);
+
+
   const onInteractionStart = (e: React.MouseEvent, interactionType: string) => {
     if (e.button !== 0 || isEditing) return; // Only handle left-clicks and not in edit mode
     e.preventDefault();
@@ -68,9 +78,7 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       const dx = moveEvent.clientX - startX;
       const dy = moveEvent.clientY - startY;
 
-      if (interactionType === 'move') {
-        updateElement(el.id, { x: el.x + dx, y: el.y + dy });
-      } else if (interactionType === 'rotate') {
+      if (interactionType === 'rotate') {
           const centerX = el.x + el.width / 2;
           const centerY = el.y + el.height / 2;
           const startAngle = Math.atan2(startY - centerY, startX - centerX) * (180 / Math.PI);
@@ -178,11 +186,16 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     }
   };
 
+  const combinedRef = (node: HTMLDivElement) => {
+    (itemRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
+    drag(node);
+  }
+
   return (
      <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <div
-          ref={itemRef}
+          ref={combinedRef}
           style={{
             position: 'absolute',
             left: element.x,
@@ -192,19 +205,19 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
             transform: `rotate(${element.rotation}deg)`,
             transformOrigin: 'center center',
             cursor: 'move',
+            opacity: isDragging ? 0.4 : 1,
           }}
           className={cn(
             'select-none',
-            isSelected && 'ring-2 ring-primary ring-offset-2'
+            isSelected && !isDragging && 'ring-2 ring-primary ring-offset-2'
           )}
           onClick={handleSelect}
           onDoubleClick={handleDoubleClick}
-          onMouseDown={(e) => onInteractionStart(e, 'move')}
         >
           <div className='w-full h-full p-1'>
             {renderElement()}
           </div>
-          {isSelected && (
+          {isSelected && !isDragging && (
               <>
                 <Resizer onMouseDown={(e) => onInteractionStart(e, 'top-left')} className="top-0 left-0 cursor-nwse-resize" data-testid="resizer-tl" />
                 <Resizer onMouseDown={(e) => onInteractionStart(e, 'top-center')} className="top-0 left-1/2 cursor-ns-resize" data-testid="resizer-tc" />
