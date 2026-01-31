@@ -98,6 +98,10 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
     e.preventDefault();
     e.stopPropagation();
 
+    const canvas = itemRef.current?.parentElement;
+    if (!canvas) return;
+    const canvasRect = canvas.getBoundingClientRect();
+
     dragState.current = {
       type,
       initialX: e.clientX,
@@ -105,8 +109,8 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       initialWidth: element.width,
       initialHeight: element.height,
       initialRotation: element.rotation,
-      centerX: element.x + element.width / 2,
-      centerY: element.y + element.height / 2,
+      centerX: canvasRect.left + element.x + element.width / 2,
+      centerY: canvasRect.top + element.y + element.height / 2,
     };
 
     window.addEventListener('mousemove', onDragging);
@@ -124,6 +128,10 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
       const newRotation = initialRotation + (angle - startAngle);
       updateElement(element.id, { rotation: newRotation });
     } else { // Resizing
+        const updates: Partial<CanvasElement> = {};
+        
+        // This simplified logic works for unrotated elements.
+        // Rotated elements will not resize along their own axes correctly.
         let newWidth = initialWidth;
         let newHeight = initialHeight;
 
@@ -132,9 +140,17 @@ export const CanvasItem = ({ element }: { element: CanvasElement }) => {
         if (type.includes('bottom')) newHeight = initialHeight + dy;
         if (type.includes('top')) newHeight = initialHeight - dy;
 
-        // For now, position adjustment on resize is complex with rotation, so we'll simplify
-        // In a real app you'd use matrix transforms
-        updateElement(element.id, { width: Math.max(10, newWidth), height: Math.max(10, newHeight) });
+        updates.width = Math.max(10, newWidth);
+        updates.height = Math.max(10, newHeight);
+
+        if (type.includes('left')) {
+            updates.x = element.x + dx;
+        }
+        if (type.includes('top')) {
+            updates.y = element.y + dy;
+        }
+
+        updateElement(element.id, updates);
     }
   };
 
