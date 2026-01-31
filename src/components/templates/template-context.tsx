@@ -38,7 +38,9 @@ interface TemplateContextType {
   elements: CanvasElement[];
   setElements: (updater: React.SetStateAction<CanvasElement[]>) => void;
   selectedElementId: string | null;
-  setSelectedElementId: React.Dispatch<React.SetStateAction<string | null>>;
+  setSelectedElementId: (id: string | null) => void;
+  editingElementId: string | null;
+  setEditingElementId: React.Dispatch<React.SetStateAction<string | null>>;
   addElement: (type: ElementType, position: { x: number; y: number }) => void;
   updateElement: (id: string, updates: Partial<CanvasElement>) => void;
   deleteElement: (id: string) => void;
@@ -60,6 +62,7 @@ export const TemplateProvider = ({ children }: { children: React.ReactNode }) =>
   const elements = history[historyIndex];
 
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [editingElementId, setEditingElementId] = useState<string | null>(null);
 
   const setState = useCallback((updater: React.SetStateAction<CanvasElement[]>, addToHistory: boolean) => {
     const newElements = typeof updater === 'function' ? updater(history[historyIndex]) : updater;
@@ -78,6 +81,13 @@ export const TemplateProvider = ({ children }: { children: React.ReactNode }) =>
         setHistory(newHistory);
     }
   }, [history, historyIndex]);
+
+  const selectElement = (id: string | null) => {
+      setSelectedElementId(id);
+      if (editingElementId !== null && editingElementId !== id) {
+          setEditingElementId(null);
+      }
+  }
 
   const setElementsWithHistory = useCallback((updater: React.SetStateAction<CanvasElement[]>) => {
     setState(updater, true);
@@ -127,8 +137,9 @@ export const TemplateProvider = ({ children }: { children: React.ReactNode }) =>
 
   const deleteElement = useCallback((id: string) => {
     setState(prev => prev.filter(el => el.id !== id), true);
-    setSelectedElementId(null);
-  }, [setState]);
+    if (selectedElementId === id) setSelectedElementId(null);
+    if (editingElementId === id) setEditingElementId(null);
+  }, [setState, selectedElementId, editingElementId]);
   
   const duplicateElement = useCallback((id: string) => {
     setState(prev => {
@@ -194,7 +205,9 @@ export const TemplateProvider = ({ children }: { children: React.ReactNode }) =>
         elements,
         setElements: setElementsWithHistory,
         selectedElementId,
-        setSelectedElementId,
+        setSelectedElementId: selectElement,
+        editingElementId,
+        setEditingElementId,
         addElement,
         updateElement,
         deleteElement,

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { useDrag } from 'react-dnd';
 import { cn } from '@/lib/utils';
 import { CanvasElement, useTemplate } from './template-context';
@@ -25,7 +25,7 @@ const Resizer = ({ onMouseDown, className }: { onMouseDown: (e: React.MouseEvent
   />
 );
 
-export const CanvasItem = ({ element }: CanvasItemProps) => {
+export const CanvasItem = ({ element }: { element: CanvasElement }) => {
   const {
     updateElement,
     selectedElementId,
@@ -34,10 +34,15 @@ export const CanvasItem = ({ element }: CanvasItemProps) => {
     duplicateElement,
     bringToFront,
     sendToBack,
+    editingElementId,
+    setEditingElementId,
   } = useTemplate();
   
   const isSelected = selectedElementId === element.id;
   const itemRef = useRef<HTMLDivElement>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const isEditing = editingElementId === element.id;
+
   const dragState = useRef({
     type: '',
     initialX: 0,
@@ -71,12 +76,22 @@ export const CanvasItem = ({ element }: CanvasItemProps) => {
   
   const handleSelect = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isEditing) return;
     setSelectedElementId(element.id);
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (element.type === 'Text' || element.type === 'Placeholder') {
+      setEditingElementId(element.id);
+    }
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    setSelectedElementId(element.id);
+    setIsMenuOpen(true);
   };
 
   const onDragStart = (e: React.MouseEvent<HTMLDivElement>, type: string) => {
@@ -127,6 +142,26 @@ export const CanvasItem = ({ element }: CanvasItemProps) => {
     window.removeEventListener('mousemove', onDragging);
     window.removeEventListener('mouseup', onDragEnd);
   };
+  
+  if (isEditing) {
+    return (
+        <textarea
+            value={element.text}
+            onChange={(e) => updateElement(element.id, { text: e.target.value })}
+            onBlur={() => setEditingElementId(null)}
+            autoFocus
+            onKeyDown={(e) => e.stopPropagation()}
+            style={{
+                position: 'absolute', left: element.x, top: element.y, width: element.width, height: element.height,
+                transform: `rotate(${element.rotation}deg)`,
+                fontSize: `${element.fontSize}px`, fontFamily: element.fontFamily, fontWeight: element.fontWeight,
+                fontStyle: element.fontStyle, textDecoration: element.textDecoration, textAlign: element.textAlign,
+                color: element.color, opacity: element.opacity,
+            }}
+            className="p-1 m-0 bg-background/80 border-2 border-dashed border-primary resize-none outline-none z-20"
+        />
+    )
+  }
 
   const renderElement = () => {
     switch (element.type) {
@@ -159,7 +194,7 @@ export const CanvasItem = ({ element }: CanvasItemProps) => {
   };
 
   return (
-     <DropdownMenu>
+     <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
       <DropdownMenuTrigger asChild>
         <div
             ref={(node) => {
@@ -181,6 +216,7 @@ export const CanvasItem = ({ element }: CanvasItemProps) => {
             isSelected && 'ring-2 ring-primary ring-offset-2'
           )}
           onClick={handleSelect}
+          onDoubleClick={handleDoubleClick}
           onContextMenu={handleContextMenu}
         >
           <div className='w-full h-full p-1'>
