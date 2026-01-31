@@ -1,4 +1,11 @@
+'use client';
+
 import { ScrollArea } from "@/components/ui/scroll-area";
+import React, { useRef } from 'react';
+import { useDrop } from 'react-dnd';
+import { useTemplate, ElementType } from './template-context';
+import { CanvasItem } from './canvas-item';
+
 
 const Ruler = ({ orientation }: { orientation: 'horizontal' | 'vertical' }) => {
     const isHorizontal = orientation === 'horizontal';
@@ -22,23 +29,53 @@ const Ruler = ({ orientation }: { orientation: 'horizontal' | 'vertical' }) => {
 };
 
 export function CanvasArea() {
+    const { elements, addElement, setSelectedElementId } = useTemplate();
+    const canvasRef = useRef<HTMLDivElement>(null);
+
+    const [, drop] = useDrop(() => ({
+        accept: 'element',
+        drop: (item: { type: ElementType }, monitor) => {
+            if (!canvasRef.current) return;
+            const canvasRect = canvasRef.current.getBoundingClientRect();
+            const clientOffset = monitor.getClientOffset();
+            if (clientOffset) {
+                const x = clientOffset.x - canvasRect.left;
+                const y = clientOffset.y - canvasRect.top;
+                addElement(item.type, { x, y });
+            }
+        },
+    }), [addElement]);
+    
+    const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.target === e.currentTarget) {
+            setSelectedElementId(null);
+        }
+    }
+
   return (
     <main className="bg-muted/40 col-span-1 row-span-1 min-h-0 relative overflow-hidden">
       <ScrollArea className="w-full h-full">
-        <div className="relative w-max h-max p-12">
+        <div ref={drop} className="relative w-max h-max p-12">
            <Ruler orientation="horizontal" />
            <Ruler orientation="vertical" />
            <div 
+             ref={canvasRef}
              className="w-[800px] h-[1120px] bg-card shadow-lg relative"
              style={{
                 backgroundImage: 'linear-gradient(rgba(128,128,128,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(128,128,128,0.1) 1px, transparent 1px)',
                 backgroundSize: '20px 20px',
              }}
+            onClick={handleCanvasClick}
             >
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-muted-foreground">
-                    <h2 className="text-2xl font-headline">Canvas Area</h2>
-                    <p>Drag elements here to start designing</p>
-                </div>
+                {elements.length === 0 && (
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-muted-foreground">
+                        <h2 className="text-2xl font-headline">Canvas Area</h2>
+                        <p>Drag elements here to start designing</p>
+                    </div>
+                )}
+                {elements.map(element => (
+                    <CanvasItem key={element.id} element={element} />
+                ))}
             </div>
         </div>
       </ScrollArea>

@@ -1,3 +1,4 @@
+'use client';
 import {
     Accordion,
     AccordionContent,
@@ -15,7 +16,6 @@ import {
     SelectValue,
   } from "@/components/ui/select";
   import { ScrollArea } from "@/components/ui/scroll-area";
-  import { Separator } from "@/components/ui/separator";
   import { Slider } from "@/components/ui/slider";
   import {
     AlignCenter,
@@ -27,6 +27,8 @@ import {
     Strikethrough,
     Underline,
   } from "lucide-react";
+  import { useTemplate } from "./template-context";
+  import React, { ChangeEvent } from "react";
   
   const PropertyGroup = ({ title, children }: { title: string; children: React.ReactNode }) => (
     <AccordionItem value={title}>
@@ -37,17 +39,52 @@ import {
     </AccordionItem>
   );
   
-  const ColorInput = ({ label, value }: { label: string; value: string }) => (
+  const ColorInput = ({ label, value, onChange }: { label: string; value: string; onChange: (e: ChangeEvent<HTMLInputElement>) => void }) => (
     <div className="flex items-center justify-between">
       <Label>{label}</Label>
       <div className="flex items-center gap-2">
-        <div className="w-6 h-6 rounded-sm border" style={{ backgroundColor: value }} />
-        <Input defaultValue={value} className="w-24 h-8" />
+        <Input type="color" value={value} onChange={onChange} className="w-8 h-8 p-1"/>
+        <Input value={value} onChange={onChange} className="w-24 h-8" />
       </div>
     </div>
   );
   
   export function PropertiesPanel() {
+    const { selectedElement, updateElement } = useTemplate();
+
+    if (!selectedElement) {
+        return (
+            <aside className="border-l bg-background/50">
+                <div className="p-2 border-b">
+                    <h3 className="font-headline text-lg px-2">Properties</h3>
+                </div>
+                <div className="p-4 text-sm text-muted-foreground text-center">
+                    Select an element to see its properties.
+                </div>
+            </aside>
+        );
+    }
+    
+    const handleUpdate = (updates: any) => {
+        if (selectedElement) {
+          updateElement(selectedElement.id, updates);
+        }
+    };
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const { name, value } = e.target;
+        const isNumeric = ['x', 'y', 'width', 'height', 'rotation', 'fontSize'].includes(name);
+        handleUpdate({ [name]: isNumeric ? parseFloat(value) || 0 : value });
+    }
+    
+    const handleSelectChange = (name: string, value: string) => {
+        handleUpdate({ [name]: value });
+    }
+    
+    const handleSliderChange = (name: string, value: number[]) => {
+        handleUpdate({ [name]: value[0] / 100 });
+    }
+
     return (
       <aside className="border-l bg-background/50">
         <div className="p-2 border-b">
@@ -58,55 +95,55 @@ import {
             <PropertyGroup title="Transform">
               <div className="grid grid-cols-2 gap-2">
                 <div className="grid gap-1">
-                  <Label htmlFor="pos-x">X</Label>
-                  <Input id="pos-x" defaultValue="150" />
+                  <Label htmlFor="x">X</Label>
+                  <Input id="x" name="x" value={selectedElement.x} onChange={handleInputChange} type="number"/>
                 </div>
                 <div className="grid gap-1">
-                  <Label htmlFor="pos-y">Y</Label>
-                  <Input id="pos-y" defaultValue="200" />
+                  <Label htmlFor="y">Y</Label>
+                  <Input id="y" name="y" value={selectedElement.y} onChange={handleInputChange} type="number"/>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="grid gap-1">
                   <Label htmlFor="width">W</Label>
-                  <Input id="width" defaultValue="300" />
+                  <Input id="width" name="width" value={selectedElement.width} onChange={handleInputChange} type="number"/>
                 </div>
                 <div className="grid gap-1">
                   <Label htmlFor="height">H</Label>
-                  <Input id="height" defaultValue="50" />
+                  <Input id="height" name="height" value={selectedElement.height} onChange={handleInputChange} type="number"/>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="grid gap-1">
                   <Label htmlFor="rotation">Rotate</Label>
-                  <Input id="rotation" defaultValue="0" />
+                  <Input id="rotation" name="rotation" value={selectedElement.rotation} onChange={handleInputChange} type="number"/>
                 </div>
               </div>
             </PropertyGroup>
+            {(selectedElement.type === 'Text' || selectedElement.type === 'Placeholder') && (
             <PropertyGroup title="Text">
-              <Select defaultValue="inter">
-                <SelectTrigger>
-                  <SelectValue placeholder="Font Family" />
-                </SelectTrigger>
+              <Input name="text" value={selectedElement.text || ''} onChange={handleInputChange} placeholder="Text content"/>
+              <Select value={selectedElement.fontFamily} onValueChange={(val) => handleSelectChange('fontFamily', val)}>
+                <SelectTrigger><SelectValue placeholder="Font Family" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="inter">Inter</SelectItem>
-                  <SelectItem value="space-grotesk">Space Grotesk</SelectItem>
-                  <SelectItem value="arial">Arial</SelectItem>
-                  <SelectItem value="times-new-roman">Times New Roman</SelectItem>
+                  <SelectItem value="Inter">Inter</SelectItem>
+                  <SelectItem value="Space Grotesk">Space Grotesk</SelectItem>
+                  <SelectItem value="Arial">Arial</SelectItem>
+                  <SelectItem value="Times New Roman">Times New Roman</SelectItem>
                 </SelectContent>
               </Select>
               <div className="grid grid-cols-2 gap-2">
-                <Select defaultValue="regular">
+                <Select value={selectedElement.fontWeight} onValueChange={(val) => handleSelectChange('fontWeight', val)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Font Weight" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="regular">Regular</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="normal">Regular</SelectItem>
+                    <SelectItem value="500">Medium</SelectItem>
                     <SelectItem value="bold">Bold</SelectItem>
                   </SelectContent>
                 </Select>
-                <Input type="number" defaultValue="16" placeholder="Size" />
+                <Input name="fontSize" type="number" value={selectedElement.fontSize} onChange={handleInputChange} placeholder="Size" />
               </div>
               <div className="flex items-center justify-between gap-1 rounded-md bg-muted p-1">
                   <Button variant="ghost" size="icon"><AlignLeft className="h-4 w-4" /></Button>
@@ -121,15 +158,16 @@ import {
                   <Button variant="ghost" size="icon"><Strikethrough className="h-4 w-4" /></Button>
               </div>
             </PropertyGroup>
+            )}
             <PropertyGroup title="Appearance">
-              <ColorInput label="Color" value="#000000" />
+              <ColorInput label="Color" value={selectedElement.color || '#000000'} onChange={(e) => handleUpdate({ color: e.target.value })} />
               <div className="grid gap-2">
                 <Label>Opacity</Label>
-                <Slider defaultValue={[100]} max={100} step={1} />
+                <Slider value={[ (selectedElement.opacity ?? 1) * 100 ]} onValueChange={(val) => handleSliderChange('opacity', val)} max={100} step={1} />
               </div>
             </PropertyGroup>
              <PropertyGroup title="Shadow">
-              <ColorInput label="Color" value="#000000" />
+              <ColorInput label="Color" value={"#000000"} onChange={() => {}}/>
                <div className="grid grid-cols-2 gap-2">
                 <div className="grid gap-1">
                   <Label htmlFor="shadow-x">X</Label>
