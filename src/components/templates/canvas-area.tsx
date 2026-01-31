@@ -29,7 +29,7 @@ const Ruler = ({ orientation }: { orientation: 'horizontal' | 'vertical' }) => {
 };
 
 export function CanvasArea() {
-    const { elements, addElement, setSelectedElementId, deleteElement, selectedElementId } = useTemplate();
+    const { elements, addElement, setSelectedElementId, deleteElement, selectedElementId, editingElementId } = useTemplate();
     const canvasRef = useRef<HTMLDivElement>(null);
 
     const [, drop] = useDrop(() => ({
@@ -54,6 +54,10 @@ export function CanvasArea() {
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            // If an element is being edited, don't trigger the global delete.
+            if (editingElementId) {
+                return;
+            }
             if (selectedElementId && (e.key === 'Delete' || e.key === 'Backspace')) {
                 // prevent browser back navigation
                 e.preventDefault();
@@ -64,7 +68,7 @@ export function CanvasArea() {
         return () => {
             document.removeEventListener('keydown', handleKeyDown);
         };
-    }, [selectedElementId, deleteElement]);
+    }, [selectedElementId, deleteElement, editingElementId]);
 
 
   return (
