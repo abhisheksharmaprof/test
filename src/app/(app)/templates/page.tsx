@@ -1,3 +1,5 @@
+'use client';
+
 import { AILayoutSuggester } from "@/components/templates/ai-layout-suggester";
 import { CanvasArea } from "@/components/templates/canvas-area";
 import { ElementLibrary } from "@/components/templates/element-library";
