@@ -21,33 +21,24 @@ import {
     TooltipProvider,
     TooltipTrigger,
   } from "@/components/ui/tooltip";
-  
-  const iconMap: { [key: string]: React.ElementType } = {
-    Save,
-    Undo,
-    Redo,
-    "Zoom In": ZoomIn,
-    "Zoom Out": ZoomOut,
-    Ruler,
-    Grid,
-    "Align Left": AlignLeft,
-    "Align Center": AlignCenter,
-    "Align Right": AlignRight,
-    Preview: Eye,
-  };
+import { useTemplate } from "./template-context";
   
   const TooltipButton = ({
     label,
     icon,
+    onClick,
+    disabled
   }: {
     label: string;
     icon: React.ElementType;
+    onClick?: () => void;
+    disabled?: boolean;
   }) => {
     const Icon = icon;
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon">
+          <Button variant="ghost" size="icon" onClick={onClick} disabled={disabled}>
             <Icon className="h-4 w-4" />
           </Button>
         </TooltipTrigger>
@@ -59,13 +50,14 @@ import {
   };
   
   export function TemplateToolbar({ children }: { children?: React.ReactNode }) {
+    const { undo, redo, canUndo, canRedo } = useTemplate();
     return (
       <TooltipProvider>
         <div className="flex items-center gap-2 border-b p-2">
           <TooltipButton label="Save" icon={Save} />
           <Separator orientation="vertical" className="h-6" />
-          <TooltipButton label="Undo" icon={iconMap["Undo"]} />
-          <TooltipButton label="Redo" icon={iconMap["Redo"]} />
+          <TooltipButton label="Undo" icon={Undo} onClick={undo} disabled={!canUndo} />
+          <TooltipButton label="Redo" icon={Redo} onClick={redo} disabled={!canRedo} />
           <Separator orientation="vertical" className="h-6" />
           <TooltipButton label="Zoom In" icon={ZoomIn} />
           <TooltipButton label="Zoom Out" icon={ZoomOut} />

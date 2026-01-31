@@ -27,25 +27,58 @@ export interface CanvasElement {
   fontSize?: number;
   fontFamily?: string;
   fontWeight?: string;
+  fontStyle?: 'normal' | 'italic';
+  textDecoration?: 'none' | 'underline' | 'line-through';
+  textAlign?: 'left' | 'center' | 'right' | 'justify';
   color?: string;
   opacity?: number;
 }
 
 interface TemplateContextType {
   elements: CanvasElement[];
-  setElements: React.Dispatch<React.SetStateAction<CanvasElement[]>>;
+  setElements: (updater: React.SetStateAction<CanvasElement[]>) => void;
   selectedElementId: string | null;
   setSelectedElementId: React.Dispatch<React.SetStateAction<string | null>>;
   addElement: (type: ElementType, position: { x: number; y: number }) => void;
   updateElement: (id: string, updates: Partial<CanvasElement>) => void;
+  deleteElement: (id: string) => void;
   selectedElement: CanvasElement | undefined;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
 }
 
 const TemplateContext = createContext<TemplateContextType | null>(null);
 
 export const TemplateProvider = ({ children }: { children: React.ReactNode }) => {
-  const [elements, setElements] = useState<CanvasElement[]>([]);
+  const [history, setHistory] = useState<CanvasElement[][]>([[]]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+  const elements = history[historyIndex];
+
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+
+  const setState = useCallback((updater: React.SetStateAction<CanvasElement[]>, addToHistory: boolean) => {
+    const newElements = typeof updater === 'function' ? updater(history[historyIndex]) : updater;
+
+    if (JSON.stringify(newElements) === JSON.stringify(history[historyIndex])) {
+        return;
+    }
+
+    if (addToHistory) {
+        const newHistory = history.slice(0, historyIndex + 1);
+        setHistory([...newHistory, newElements]);
+        setHistoryIndex(newHistory.length);
+    } else {
+        const newHistory = [...history];
+        newHistory[historyIndex] = newElements;
+        setHistory(newHistory);
+    }
+  }, [history, historyIndex]);
+
+  const setElementsWithHistory = useCallback((updater: React.SetStateAction<CanvasElement[]>) => {
+    setState(updater, true);
+  }, [setState]);
 
   const addElement = useCallback((type: ElementType, position: { x: number; y: number }) => {
     const newElement: CanvasElement = {
@@ -60,6 +93,9 @@ export const TemplateProvider = ({ children }: { children: React.ReactNode }) =>
       fontSize: 16,
       fontFamily: 'Inter',
       fontWeight: 'normal',
+      fontStyle: 'normal',
+      textDecoration: 'none',
+      textAlign: 'left',
       color: '#000000',
       opacity: 1,
     };
@@ -76,15 +112,35 @@ export const TemplateProvider = ({ children }: { children: React.ReactNode }) =>
     }
 
 
-    setElements((prev) => [...prev, newElement]);
+    setState(prev => [...prev, newElement], true);
     setSelectedElementId(newElement.id);
-  }, []);
+  }, [setState]);
 
   const updateElement = useCallback((id: string, updates: Partial<CanvasElement>) => {
-    setElements((prev) =>
-      prev.map((el) => (el.id === id ? { ...el, ...updates } : el))
+    setState(prev =>
+      prev.map((el) => (el.id === id ? { ...el, ...updates } : el)), true
     );
-  }, []);
+  }, [setState]);
+
+  const deleteElement = useCallback((id: string) => {
+    setState(prev => prev.filter(el => el.id !== id), true);
+    setSelectedElementId(null);
+  }, [setState]);
+
+  const undo = () => {
+    if (historyIndex > 0) {
+      setHistoryIndex(historyIndex - 1);
+    }
+  };
+
+  const redo = () => {
+    if (historyIndex < history.length - 1) {
+      setHistoryIndex(historyIndex + 1);
+    }
+  };
+
+  const canUndo = historyIndex > 0;
+  const canRedo = historyIndex < history.length - 1;
 
   const selectedElement = elements.find((el) => el.id === selectedElementId);
 
@@ -92,12 +148,17 @@ export const TemplateProvider = ({ children }: { children: React.ReactNode }) =>
     <TemplateContext.Provider
       value={{
         elements,
-        setElements,
+        setElements: setElementsWithHistory,
         selectedElementId,
         setSelectedElementId,
         addElement,
         updateElement,
+        deleteElement,
         selectedElement,
+        undo,
+        redo,
+        canUndo,
+        canRedo,
       }}
     >
       {children}

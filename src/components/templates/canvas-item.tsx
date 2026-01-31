@@ -47,6 +47,9 @@ export const CanvasItem = ({ element }: CanvasItemProps) => {
               fontSize: `${element.fontSize}px`,
               fontFamily: element.fontFamily,
               fontWeight: element.fontWeight,
+              fontStyle: element.fontStyle,
+              textDecoration: element.textDecoration,
+              textAlign: element.textAlign,
               color: element.color,
               opacity: element.opacity,
             }}

@@ -1,7 +1,7 @@
 'use client';
 
 import { ScrollArea } from "@/components/ui/scroll-area";
-import React, { useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { useDrop } from 'react-dnd';
 import { useTemplate, ElementType } from './template-context';
 import { CanvasItem } from './canvas-item';
@@ -29,7 +29,7 @@ const Ruler = ({ orientation }: { orientation: 'horizontal' | 'vertical' }) => {
 };
 
 export function CanvasArea() {
-    const { elements, addElement, setSelectedElementId } = useTemplate();
+    const { elements, addElement, setSelectedElementId, deleteElement, selectedElementId } = useTemplate();
     const canvasRef = useRef<HTMLDivElement>(null);
 
     const [, drop] = useDrop(() => ({
@@ -52,6 +52,21 @@ export function CanvasArea() {
         }
     }
 
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (selectedElementId && (e.key === 'Delete' || e.key === 'Backspace')) {
+                // prevent browser back navigation
+                e.preventDefault();
+                deleteElement(selectedElementId);
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [selectedElementId, deleteElement]);
+
+
   return (
     <main className="bg-muted/40 col-span-1 row-span-1 min-h-0 relative overflow-hidden">
       <ScrollArea className="w-full h-full">
@@ -66,6 +81,7 @@ export function CanvasArea() {
                 backgroundSize: '20px 20px',
              }}
             onClick={handleCanvasClick}
+            tabIndex={0}
             >
                 {elements.length === 0 && (
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-muted-foreground">
