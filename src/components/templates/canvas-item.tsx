@@ -1,17 +1,54 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { useDrag } from 'react-dnd';
 import { cn } from '@/lib/utils';
 import { CanvasElement, useTemplate } from './template-context';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Copy, Trash2, SendToBack, BringToFront, RotateCw } from 'lucide-react';
 
-interface CanvasItemProps {
-  element: CanvasElement;
-}
+const Resizer = ({ onMouseDown, className }: { onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void, className: string }) => (
+  <div
+    onMouseDown={onMouseDown}
+    className={cn(
+      "absolute w-3 h-3 bg-white border border-primary rounded-full",
+      "hover:bg-primary",
+      className
+    )}
+    style={{ transform: 'translate(-50%, -50%)' }}
+  />
+);
 
 export const CanvasItem = ({ element }: CanvasItemProps) => {
-  const { updateElement, selectedElementId, setSelectedElementId } = useTemplate();
+  const {
+    updateElement,
+    selectedElementId,
+    setSelectedElementId,
+    deleteElement,
+    duplicateElement,
+    bringToFront,
+    sendToBack,
+  } = useTemplate();
+  
   const isSelected = selectedElementId === element.id;
+  const itemRef = useRef<HTMLDivElement>(null);
+  const dragState = useRef({
+    type: '',
+    initialX: 0,
+    initialY: 0,
+    initialWidth: 0,
+    initialHeight: 0,
+    initialRotation: 0,
+    centerX: 0,
+    centerY: 0,
+  });
+
 
   const [{ isDragging }, drag] = useDrag(
     () => ({
@@ -32,9 +69,63 @@ export const CanvasItem = ({ element }: CanvasItemProps) => {
     [element.id, element.x, element.y, updateElement]
   );
   
-  const handleClick = (e: React.MouseEvent) => {
+  const handleSelect = (e: React.MouseEvent) => {
     e.stopPropagation();
     setSelectedElementId(element.id);
+  };
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const onDragStart = (e: React.MouseEvent<HTMLDivElement>, type: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    dragState.current = {
+      type,
+      initialX: e.clientX,
+      initialY: e.clientY,
+      initialWidth: element.width,
+      initialHeight: element.height,
+      initialRotation: element.rotation,
+      centerX: element.x + element.width / 2,
+      centerY: element.y + element.height / 2,
+    };
+
+    window.addEventListener('mousemove', onDragging);
+    window.addEventListener('mouseup', onDragEnd);
+  };
+
+  const onDragging = (e: MouseEvent) => {
+    const { type, initialX, initialY, initialWidth, initialHeight, initialRotation, centerX, centerY } = dragState.current;
+    const dx = e.clientX - initialX;
+    const dy = e.clientY - initialY;
+
+    if (type === 'rotate') {
+      const angle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
+      const startAngle = Math.atan2(initialY - centerY, initialX - centerX) * (180 / Math.PI);
+      const newRotation = initialRotation + (angle - startAngle);
+      updateElement(element.id, { rotation: newRotation });
+    } else { // Resizing
+        let newWidth = initialWidth;
+        let newHeight = initialHeight;
+
+        if (type.includes('right')) newWidth = initialWidth + dx;
+        if (type.includes('left')) newWidth = initialWidth - dx;
+        if (type.includes('bottom')) newHeight = initialHeight + dy;
+        if (type.includes('top')) newHeight = initialHeight - dy;
+
+        // For now, position adjustment on resize is complex with rotation, so we'll simplify
+        // In a real app you'd use matrix transforms
+        updateElement(element.id, { width: Math.max(10, newWidth), height: Math.max(10, newHeight) });
+    }
+  };
+
+  const onDragEnd = () => {
+    window.removeEventListener('mousemove', onDragging);
+    window.removeEventListener('mouseup', onDragEnd);
   };
 
   const renderElement = () => {
@@ -68,30 +159,72 @@ export const CanvasItem = ({ element }: CanvasItemProps) => {
   };
 
   return (
-    <div
-      ref={drag}
-      style={{
-        position: 'absolute',
-        left: element.x,
-        top: element.y,
-        width: element.width,
-        height: element.height,
-        transform: `rotate(${element.rotation}deg)`,
-        opacity: isDragging ? 0.5 : 1,
-        cursor: 'move',
-      }}
-      className={cn(
-        'p-1 select-none',
-        isSelected && 'ring-2 ring-primary ring-offset-1'
-      )}
-      onClick={handleClick}
-    >
-      {renderElement()}
-       {isSelected && (
-          <>
-            {/* Resizer handles will be added in a future update */}
-          </>
-        )}
-    </div>
+     <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <div
+            ref={(node) => {
+                drag(node);
+                itemRef.current = node;
+            }}
+          style={{
+            position: 'absolute',
+            left: element.x,
+            top: element.y,
+            width: element.width,
+            height: element.height,
+            transform: `rotate(${element.rotation}deg)`,
+            opacity: isDragging ? 0.5 : 1,
+            cursor: 'move',
+          }}
+          className={cn(
+            'select-none',
+            isSelected && 'ring-2 ring-primary ring-offset-2'
+          )}
+          onClick={handleSelect}
+          onContextMenu={handleContextMenu}
+        >
+          <div className='w-full h-full p-1'>
+            {renderElement()}
+          </div>
+          {isSelected && (
+              <>
+                <Resizer onMouseDown={(e) => onDragStart(e, 'top-left')} className="top-0 left-0 cursor-nwse-resize" />
+                <Resizer onMouseDown={(e) => onDragStart(e, 'top-center')} className="top-0 left-1/2 cursor-ns-resize" />
+                <Resizer onMouseDown={(e) => onDragStart(e, 'top-right')} className="top-0 left-full cursor-nesw-resize" />
+                <Resizer onMouseDown={(e) => onDragStart(e, 'middle-left')} className="top-1/2 left-0 cursor-ew-resize" />
+                <Resizer onMouseDown={(e) => onDragStart(e, 'middle-right')} className="top-1/2 left-full cursor-ew-resize" />
+                <Resizer onMouseDown={(e) => onDragStart(e, 'bottom-left')} className="top-full left-0 cursor-nesw-resize" />
+                <Resizer onMouseDown={(e) => onDragStart(e, 'bottom-center')} className="top-full left-1/2 cursor-ns-resize" />
+                <Resizer onMouseDown={(e) => onDragStart(e, 'bottom-right')} className="top-full left-full cursor-nwse-resize" />
+                <div 
+                    onMouseDown={(e) => onDragStart(e, 'rotate')}
+                    className='absolute -top-8 left-1/2 -translate-x-1/2 cursor-pointer p-1 text-primary hover:bg-muted rounded-full'>
+                    <RotateCw className="w-4 h-4" />
+                </div>
+              </>
+            )}
+        </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem onClick={() => duplicateElement(element.id)}>
+          <Copy className="mr-2" />
+          <span>Duplicate</span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => bringToFront(element.id)}>
+          <BringToFront className="mr-2" />
+          <span>Bring to Front</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => sendToBack(element.id)}>
+          <SendToBack className="mr-2" />
+          <span>Send to Back</span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="text-destructive" onClick={() => deleteElement(element.id)}>
+          <Trash2 className="mr-2" />
+          <span>Delete</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };

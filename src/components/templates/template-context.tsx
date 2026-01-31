@@ -47,6 +47,9 @@ interface TemplateContextType {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  duplicateElement: (id: string) => void;
+  bringToFront: (id: string) => void;
+  sendToBack: (id: string) => void;
 }
 
 const TemplateContext = createContext<TemplateContextType | null>(null);
@@ -126,6 +129,47 @@ export const TemplateProvider = ({ children }: { children: React.ReactNode }) =>
     setState(prev => prev.filter(el => el.id !== id), true);
     setSelectedElementId(null);
   }, [setState]);
+  
+  const duplicateElement = useCallback((id: string) => {
+    setState(prev => {
+        const original = prev.find(el => el.id === id);
+        if (!original) return prev;
+        const newElement: CanvasElement = {
+            ...original,
+            id: `el_${Date.now()}`,
+            x: original.x + 20,
+            y: original.y + 20,
+        };
+        const index = prev.findIndex(el => el.id === id);
+        const newElements = [...prev];
+        newElements.splice(index + 1, 0, newElement);
+        setSelectedElementId(newElement.id);
+        return newElements;
+    }, true);
+  }, [setState]);
+
+  const bringToFront = useCallback((id: string) => {
+    setState(prev => {
+        const newElements = [...prev];
+        const index = newElements.findIndex(el => el.id === id);
+        if (index === -1 || index === newElements.length - 1) return prev;
+        const [element] = newElements.splice(index, 1);
+        newElements.push(element);
+        return newElements;
+    }, true);
+  }, [setState]);
+
+  const sendToBack = useCallback((id: string) => {
+    setState(prev => {
+        const newElements = [...prev];
+        const index = newElements.findIndex(el => el.id === id);
+        if (index === -1 || index === 0) return prev;
+        const [element] = newElements.splice(index, 1);
+        newElements.unshift(element);
+        return newElements;
+    }, true);
+  }, [setState]);
+
 
   const undo = () => {
     if (historyIndex > 0) {
@@ -159,6 +203,9 @@ export const TemplateProvider = ({ children }: { children: React.ReactNode }) =>
         redo,
         canUndo,
         canRedo,
+        duplicateElement,
+        bringToFront,
+        sendToBack
       }}
     >
       {children}
